@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { SignJWT, jwtVerify } from "jose";
 import { sql } from "./db";
+import { signDemo as sign, verifyDemo as verify, demoQrToken } from "./demo-pass";
 import { DEMO, demoEvent, demoTiers } from "./demo";
 import { getEventById } from "./data";
 import type { PublicEvent } from "./types";
@@ -40,19 +40,11 @@ const HEX_TOKEN = /^[a-f0-9]{32}$/;
 export const normName = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 // ----------------------------------------------------------------- demo
-const demoKey = () => new TextEncoder().encode(process.env.AUTH_SESSION_SECRET || "nodo-demo-solo-pruebas-no-usar-en-produccion");
-const sign = (payload: Record<string, unknown>) => new SignJWT(payload).setProtectedHeader({ alg: "HS256" }).setIssuedAt().sign(demoKey());
-async function verify<T>(token: string, kind: string): Promise<T | null> {
-  try {
-    const { payload } = await jwtVerify(token, demoKey());
-    return payload.k === kind ? (payload as T) : null;
-  } catch { return null; }
-}
 const ALPH = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const shortCode = () => "ND-" + Array.from(randomBytes(4), (b) => ALPH[b % ALPH.length]).join("");
 
 type DemoHold = { k: "hold"; ev: string; items: { t: string; q: number }[]; x: number };
-type DemoOrder = { k: "order"; ev: string; n: string; tot: number; at: string; p: { c: string; v: boolean; n: string; s: string; q: string }[] };
+export type DemoOrder = { k: "order"; ev: string; n: string; tot: number; at: string; p: { c: string; v: boolean; n: string; s: string; q?: string }[] };
 
 function demoItems(items: { t: string; q: number }[]): CheckoutItem[] {
   const tiers = demoTiers();
@@ -139,7 +131,7 @@ export async function confirm(token: string, b: Buyer): Promise<string> {
     let idx = 0;
     for (const it of items) for (let i = 0; i < it.quantity; i++) {
       const n = idx === 0 ? b.name.trim() : b.attendees[idx - 1].name.trim();
-      p.push({ c: it.name, v: it.is_vip, n, s: shortCode(), q: "NODO-" + randomBytes(16).toString("hex") });
+      p.push({ c: it.name, v: it.is_vip, n, s: shortCode() }); // el QR se deriva al leer (token más corto)
       idx++;
     }
     return sign({ k: "order", ev: h.ev, n: b.name, tot: items.reduce((a, i) => a + i.quantity * i.unit_price, 0), at: new Date().toISOString(), p });
@@ -164,7 +156,7 @@ export async function getOrderPasses(token: string): Promise<OrderPasses | null>
     if (!o) return null;
     return {
       token, event: demoEvent(), buyer_name: o.n, total: o.tot, created_at: o.at,
-      passes: o.p.map((x) => ({ short_code: x.s, qr_token: x.q, category_label: x.c, is_vip: x.v, attendee_name: x.n, status: "VALID" })),
+      passes: o.p.map((x) => ({ short_code: x.s, qr_token: x.q || demoQrToken({ s: x.s, n: x.n, c: x.c, v: x.v }), category_label: x.c, is_vip: x.v, attendee_name: x.n, status: "VALID" })),
     };
   }
   if (!HEX_TOKEN.test(token)) return null;
