@@ -27,6 +27,12 @@ export async function getFeaturedEvent(): Promise<PublicEvent | null> {
   return rows[0] ? normalize(rows[0]) : null;
 }
 
+export async function getEventById(id: string): Promise<PublicEvent | null> {
+  if (DEMO) return id === demoEvent().id ? demoEvent() : null;
+  const rows = await sql`select ${EVENT_COLS} from public_events where id = ${id}::uuid limit 1`;
+  return rows[0] ? normalize(rows[0]) : null;
+}
+
 export async function getEventBySlug(slug: string): Promise<PublicEvent | null> {
   if (DEMO) return slug === "nodo-central-01" ? demoEvent() : null;
   const rows = await sql`select ${EVENT_COLS} from public_events where slug = ${slug} limit 1`;

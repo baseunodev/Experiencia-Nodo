@@ -1,20 +1,36 @@
 "use client";
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Check, Minus, Plus, Lock } from "lucide-react";
 import type { PublicTier } from "@/lib/types";
 import { formatARS } from "@/lib/format";
 
-/** Selección de entradas por lote + barra fija de compra. El pago llega en Fase 2. */
-export function TicketPicker({ tiers }: { tiers: PublicTier[] }) {
+/** Selección de entradas por lote + barra fija de compra. "Continuar" reserva el stock 10 min y pasa al checkout. */
+export function TicketPicker({ tiers, eventId }: { tiers: PublicTier[]; eventId: string }) {
+  const router = useRouter();
   const [qty, setQty] = useState<Record<string, number>>({});
-  const [notice, setNotice] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const { items, amount } = useMemo(() => {
     let items = 0, amount = 0;
     for (const t of tiers) { const q = qty[t.id] ?? 0; items += q; amount += q * (t.price ?? 0); }
     return { items, amount };
   }, [qty, tiers]);
-  const change = (t: PublicTier, d: number) =>
+  const change = (t: PublicTier, d: number) => {
+    setErr("");
     setQty((s) => ({ ...s, [t.id]: Math.min(t.max_selectable, Math.max(0, (s[t.id] ?? 0) + d)) }));
+  };
+
+  async function next() {
+    setBusy(true); setErr("");
+    try {
+      const items = Object.entries(qty).filter(([, q]) => q > 0).map(([tier_id, quantity]) => ({ tier_id, quantity }));
+      const r = await fetch("/api/checkout/reserve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ event_id: eventId, items }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.token) throw new Error(d.error ?? "No pudimos reservar.");
+      router.push(`/checkout/${d.token}`);
+    } catch (e) { setErr(e instanceof Error ? e.message : "Error"); setBusy(false); }
+  }
 
   return (
     <div className="lg:grid lg:grid-cols-[1fr_360px] lg:gap-10">
@@ -35,20 +51,20 @@ export function TicketPicker({ tiers }: { tiers: PublicTier[] }) {
           <div className="mt-5 flex items-end justify-between border-t border-line pt-4">
             <span className="text-mute">Total</span><span className="display-n text-[30px]">{formatARS(amount)}</span>
           </div>
-          <button type="button" disabled={!items} onClick={() => setNotice(true)} className="btn btn-gold mt-5 w-full">Continuar</button>
-          {notice && <p className="mt-3 text-[12px] text-gold-hi" role="status">Vista previa: el pago (simulado) se habilita en la Fase 2.</p>}
+          <button type="button" disabled={!items || busy} onClick={next} className="btn btn-gold mt-5 w-full">{busy ? "Reservando…" : "Continuar"}</button>
+          {err ? <p className="mt-3 text-[12.5px] text-err" role="alert">{err}</p> : <p className="mt-3 text-[11.5px] text-dim">Al continuar te guardamos las entradas por 10 minutos.</p>}
         </div>
       </aside>
 
       {/* Barra fija (móvil) */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-ink/94 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
-        {notice && <p className="wrap pt-3 text-[12px] text-gold-hi" role="status">Vista previa: el pago (simulado) se habilita en la Fase 2.</p>}
+        {err && <p className="wrap pt-3 text-[12.5px] text-err" role="alert">{err}</p>}
         <div className="wrap flex h-[76px] items-center justify-between gap-3">
           <div aria-live="polite">
             <p className="text-[11px] text-mute">{items ? `${items} ${items === 1 ? "entrada" : "entradas"}` : "Elegí tus entradas"}</p>
             <p className="display-n text-[24px] tabular-nums">{formatARS(amount)}</p>
           </div>
-          <button type="button" disabled={!items} onClick={() => setNotice(true)} className="btn btn-gold px-8">Continuar</button>
+          <button type="button" disabled={!items || busy} onClick={next} className="btn btn-gold px-8">{busy ? "Reservando…" : "Continuar"}</button>
         </div>
       </div>
     </div>

@@ -93,7 +93,7 @@ export default async function EventPage({ params }: Props) {
                 <p>A confirmar. Se anuncia por este medio y por Instagram.</p>
               </Acc>
               <Acc id="locacion" Icon={MapPin} title="Locación">
-                <p>{venueKnown ? `${event.venue_name}${event.venue_address ? ` · ${event.venue_address}` : ""}` : "La locación exacta se revela antes del evento. Te llega por mail junto con tu acceso."}</p>
+                <p>{venueKnown ? `${event.venue_name}${event.venue_address ? ` · ${event.venue_address}` : ""}` : "La locación exacta se revela antes del evento."}</p>
                 <div className="relative mt-4 grid h-40 place-items-center overflow-hidden rounded-xl border border-line bg-[radial-gradient(circle_at_50%_55%,rgba(216,176,106,0.16),transparent_60%),repeating-linear-gradient(0deg,transparent_0_23px,rgba(232,206,150,0.06)_23px_24px),repeating-linear-gradient(90deg,transparent_0_23px,rgba(232,206,150,0.06)_23px_24px)]">
                   <span className="grid justify-items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-cream/80">
                     <MapPin className="size-6 text-gold" /> {event.city}

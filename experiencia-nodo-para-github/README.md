@@ -4,7 +4,7 @@ Next.js 16 (App Router) · TypeScript estricto · Tailwind 4 · Supabase (Postgr
 
 ## Estado por fases
 - **Fase 1 (lista, v4 "tiquetera"):** esquema + RPCs atómicas, seed de prueba, Home con fotos + menús desplegables + Ecosistema, `/eventos`, `/eventos/[slug]`, `/eventos/[slug]/entradas` (lotes en página aparte), `/galeria`, `/ayuda`, `/mis-accesos` (vista previa).
-- **Fase 2:** checkout simulado (hold 10 min), Pase Digital `/acceso/[token]`, `/mis-accesos`.
+- **Fase 2 (lista):** reserva de stock 10 min, checkout `/checkout/[token]` (datos por acceso + pago simulado), Pase Digital `/acceso/[token]` (QR por persona, código ND-XXXX, descarga PNG) y `/mis-accesos` (email + DNI). Sin base (modo demo) el flujo funciona con tokens firmados y Mis accesos busca en el dispositivo.
 - **Fase 3:** sesiones por rol, `/admin`, `/checkin`.
 
 ## Correr local
