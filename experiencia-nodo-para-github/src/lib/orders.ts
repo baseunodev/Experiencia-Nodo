@@ -13,13 +13,13 @@ import type { PublicEvent } from "./types";
  */
 
 export type CartItem = { tier_id: string; quantity: number };
-export type Buyer = { name: string; email: string; dni: string; phone?: string | null; attendees: { name: string; dni: string }[] };
+export type Buyer = { name: string; email: string; phone?: string | null; attendees: { name: string }[] };
 export type CheckoutItem = { tier_id: string; name: string; is_vip: boolean; quantity: number; unit_price: number };
 export type Checkout = {
   token: string; status: "RESERVED" | "EXPIRED" | "CANCELLED" | "PAID";
   expiresAt: string | null; total: number; items: CheckoutItem[]; event: PublicEvent;
 };
-export type Pass = { short_code: string; qr_token: string; category_label: string; is_vip: boolean; attendee_name: string; dni_tail: string; status: "VALID" | "USED" | "REVOKED" };
+export type Pass = { short_code: string; qr_token: string; category_label: string; is_vip: boolean; attendee_name: string; status: "VALID" | "USED" | "REVOKED" };
 export type OrderPasses = { token: string; event: PublicEvent; buyer_name: string; total: number; created_at: string; passes: Pass[] };
 export type OrderSummary = { token: string; title: string; subtitle: string | null; event_date: string; count: number };
 
@@ -27,7 +27,7 @@ export class CheckoutError extends Error {
   constructor(public code: string) { super(code); }
 }
 
-const KNOWN = ["EVENT_NOT_FOUND", "SALES_CLOSED", "EMPTY_CART", "INVALID_QTY", "TIER_NOT_FOUND", "TIER_INACTIVE", "MAX_PER_ORDER", "INSUFFICIENT_STOCK", "CAPACITY_EXCEEDED", "ORDER_NOT_FOUND", "HOLD_EXPIRED"];
+const KNOWN = ["ATTENDEES_REQUIRED", "EVENT_NOT_FOUND", "SALES_CLOSED", "EMPTY_CART", "INVALID_QTY", "TIER_NOT_FOUND", "TIER_INACTIVE", "MAX_PER_ORDER", "INSUFFICIENT_STOCK", "CAPACITY_EXCEEDED", "ORDER_NOT_FOUND", "HOLD_EXPIRED"];
 function toCheckoutError(e: unknown): never {
   const msg = e instanceof Error ? e.message : String(e);
   const code = KNOWN.find((k) => msg.includes(k));
@@ -36,7 +36,8 @@ function toCheckoutError(e: unknown): never {
 }
 
 const HEX_TOKEN = /^[a-f0-9]{32}$/;
-const tail = (dni: string) => dni.replace(/\D/g, "").slice(-3);
+/** Normaliza nombres para comparar: minúsculas, sin tildes, espacios simples. */
+export const normName = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 // ----------------------------------------------------------------- demo
 const demoKey = () => new TextEncoder().encode(process.env.AUTH_SESSION_SECRET || "nodo-demo-solo-pruebas-no-usar-en-produccion");
@@ -51,7 +52,7 @@ const ALPH = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const shortCode = () => "ND-" + Array.from(randomBytes(4), (b) => ALPH[b % ALPH.length]).join("");
 
 type DemoHold = { k: "hold"; ev: string; items: { t: string; q: number }[]; x: number };
-type DemoOrder = { k: "order"; ev: string; n: string; tot: number; at: string; p: { c: string; v: boolean; n: string; d: string; s: string; q: string }[] };
+type DemoOrder = { k: "order"; ev: string; n: string; tot: number; at: string; p: { c: string; v: boolean; n: string; s: string; q: string }[] };
 
 function demoItems(items: { t: string; q: number }[]): CheckoutItem[] {
   const tiers = demoTiers();
@@ -123,6 +124,12 @@ export async function getCheckout(token: string): Promise<Checkout | null> {
 
 /** Confirma el pago simulado y emite los accesos. Devuelve el token del pase. */
 export async function confirm(token: string, b: Buyer): Promise<string> {
+  // Todos los accesos llevan nombre: el 1 es el comprador, el resto viene en attendees.
+  const co = await getCheckout(token);
+  if (!co) throw new CheckoutError("ORDER_NOT_FOUND");
+  const qty = co.items.reduce((a, i) => a + i.quantity, 0);
+  if (!b.name.trim() || b.attendees.length < qty - 1 || b.attendees.slice(0, qty - 1).some((a) => !a.name.trim()))
+    throw new CheckoutError("ATTENDEES_REQUIRED");
   if (DEMO) {
     const h = await verify<DemoHold>(token, "hold");
     if (!h) throw new CheckoutError("ORDER_NOT_FOUND");
@@ -131,9 +138,8 @@ export async function confirm(token: string, b: Buyer): Promise<string> {
     const p: DemoOrder["p"] = [];
     let idx = 0;
     for (const it of items) for (let i = 0; i < it.quantity; i++) {
-      const a = idx > 0 ? b.attendees[idx - 1] : undefined;
-      const useA = a && a.name.trim() && a.dni.trim();
-      p.push({ c: it.name, v: it.is_vip, n: useA ? a.name.trim() : b.name, d: tail(useA ? a.dni : b.dni), s: shortCode(), q: "NODO-" + randomBytes(16).toString("hex") });
+      const n = idx === 0 ? b.name.trim() : b.attendees[idx - 1].name.trim();
+      p.push({ c: it.name, v: it.is_vip, n, s: shortCode(), q: "NODO-" + randomBytes(16).toString("hex") });
       idx++;
     }
     return sign({ k: "order", ev: h.ev, n: b.name, tot: items.reduce((a, i) => a + i.quantity * i.unit_price, 0), at: new Date().toISOString(), p });
@@ -141,8 +147,8 @@ export async function confirm(token: string, b: Buyer): Promise<string> {
   if (!HEX_TOKEN.test(token)) throw new CheckoutError("ORDER_NOT_FOUND");
   try {
     const [r] = await sql<{ t: string }[]>`
-      select confirm_simulated_order(${token}, ${b.name}, ${b.email}, ${b.dni}, ${b.phone ?? null},
-        ${sql.json(b.attendees)}, ${null}) as t`;
+      select confirm_simulated_order(${token}, ${b.name}, ${b.email}, ${null}, ${b.phone ?? null},
+        ${sql.json(b.attendees.map((a) => ({ name: a.name.trim() })))}, ${null}) as t`;
     return r.t;
   } catch (e) { toCheckoutError(e); }
 }
@@ -158,7 +164,7 @@ export async function getOrderPasses(token: string): Promise<OrderPasses | null>
     if (!o) return null;
     return {
       token, event: demoEvent(), buyer_name: o.n, total: o.tot, created_at: o.at,
-      passes: o.p.map((x) => ({ short_code: x.s, qr_token: x.q, category_label: x.c, is_vip: x.v, attendee_name: x.n, dni_tail: x.d, status: "VALID" })),
+      passes: o.p.map((x) => ({ short_code: x.s, qr_token: x.q, category_label: x.c, is_vip: x.v, attendee_name: x.n, status: "VALID" })),
     };
   }
   if (!HEX_TOKEN.test(token)) return null;
@@ -168,25 +174,30 @@ export async function getOrderPasses(token: string): Promise<OrderPasses | null>
   if (!o) return null;
   const event = await getEventById(o.event_id);
   if (!event) return null;
-  const rows = await sql<{ short_code: string; qr_token: string; category_label: string; is_vip: boolean; attendee_name: string; attendee_dni: string; status: Pass["status"] }[]>`
-    select short_code, qr_token, category_label, is_vip, attendee_name, attendee_dni, status
+  const rows = await sql<Pass[]>`
+    select short_code, qr_token, category_label, is_vip, attendee_name, status
       from tickets where order_id = ${o.id} order by is_vip desc, created_at, short_code`;
   return {
     token, event, buyer_name: o.buyer_name, total: Number(o.total_amount), created_at: new Date(o.created_at).toISOString(),
-    passes: rows.map(({ attendee_dni, ...r }) => ({ ...r, dni_tail: tail(attendee_dni) })),
+    passes: rows.map((r) => ({ ...r })),
   };
 }
 
-/** Mis accesos: órdenes pagas del comprador (email + DNI del comprador o de un asistente). */
-export async function findOrders(email: string, dni: string): Promise<OrderSummary[]> {
+/** Mis accesos (provisorio): email del comprador + nombre del comprador o de un asistente de esa compra. */
+// translate() cubre las tildes y la ñ más comunes del español.
+const NAME_SQL = (col: string) => sql.unsafe(`regexp_replace(translate(lower(trim(${col})), 'áéíóúüñàèìòù', 'aeiouunaeiou'), '\\s+', ' ', 'g')`);
+
+export async function findOrders(email: string, name: string): Promise<OrderSummary[]> {
   if (DEMO) return [];
+  const n = normName(name);
   const rows = await sql<{ token: string; title: string; subtitle: string | null; event_date: Date; count: number }[]>`
     select o.public_access_token as token, e.title, e.subtitle, e.event_date,
            (select count(*) from tickets k where k.order_id = o.id and k.status <> 'REVOKED')::int as count
       from orders o join public_events e on e.id = o.event_id
      where lower(o.buyer_email) = lower(${email})
        and o.payment_status in ('SIMULATED_PAID','PAID')
-       and (o.buyer_dni = ${dni} or exists (select 1 from tickets k where k.order_id = o.id and k.attendee_dni = ${dni}))
+       and (${NAME_SQL("o.buyer_name")} = ${n}
+            or exists (select 1 from tickets k where k.order_id = o.id and ${NAME_SQL("k.attendee_name")} = ${n}))
      order by e.event_date desc, o.created_at desc limit 20`;
   return rows.map((r) => ({ ...r, event_date: new Date(r.event_date).toISOString() }));
 }
@@ -203,4 +214,5 @@ export const CHECKOUT_MESSAGES: Record<string, string> = {
   EVENT_NOT_FOUND: "Evento no encontrado.",
   ORDER_NOT_FOUND: "No encontramos tu reserva.",
   HOLD_EXPIRED: "Tu reserva venció. Volvé a elegir tus entradas.",
+  ATTENDEES_REQUIRED: "Completá el nombre de cada acceso.",
 };

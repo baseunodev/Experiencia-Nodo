@@ -46,11 +46,15 @@ begin
   for i in 1..24 loop
     select hold_token into tok from reserve_order(ev, jsonb_build_array(jsonb_build_object('tier_id', l1, 'quantity', 4)));
     perform confirm_simulated_order(tok, 'Asistente Prueba ' || lpad(i::text, 3, '0'),
-      'prueba' || lpad(i::text, 3, '0') || '@ejemplo.test', (30000000 + i)::text, null, null, null);
+      'prueba' || lpad(i::text, 3, '0') || '@ejemplo.test', null, null,
+      jsonb_build_array(jsonb_build_object('name', 'Acompañante ' || i || '-2'),
+                        jsonb_build_object('name', 'Acompañante ' || i || '-3'),
+                        jsonb_build_object('name', 'Acompañante ' || i || '-4')), null);
   end loop;
   for i in 1..5 loop
     select hold_token into tok from reserve_order(ev, jsonb_build_array(jsonb_build_object('tier_id', vip, 'quantity', 2)));
     perform confirm_simulated_order(tok, 'Invitado VIP Prueba ' || lpad(i::text, 2, '0'),
-      'vip' || lpad(i::text, 2, '0') || '@ejemplo.test', (40000000 + i)::text, null, null, null);
+      'vip' || lpad(i::text, 2, '0') || '@ejemplo.test', null, null,
+      jsonb_build_array(jsonb_build_object('name', 'Acompañante VIP ' || i)), null);
   end loop;
 end $$;

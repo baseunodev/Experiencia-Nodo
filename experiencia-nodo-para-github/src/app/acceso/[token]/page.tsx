@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CircleCheck, ScanLine, Sun, IdCard } from "lucide-react";
+import { CircleCheck, ScanLine, Sun, UsersRound } from "lucide-react";
 import { getOrderPasses } from "@/lib/orders";
 import { formatARS, formatEventDate, formatEventTime } from "@/lib/format";
 import { FlowHeader } from "@/components/tq/Flow";
@@ -31,7 +31,7 @@ export default async function AccesoPage({ params, searchParams }: Props) {
             <CircleCheck className="mt-0.5 size-5 shrink-0 text-gold" />
             <div>
               <p className="font-semibold text-cream">¡Listo, {o.buyer_name.split(" ")[0]}! Tu compra está confirmada.</p>
-              <p className="mt-0.5 text-[13px] text-mute">Guardá tus QR en el celu. También los encontrás en Mis accesos con tu email y DNI.{sim ? " (Compra simulada, sin cobro.)" : ""}</p>
+              <p className="mt-0.5 text-[13px] text-mute">Guardá tus QR en el celu. También los encontrás en Mis accesos con tu email y tu nombre.{sim ? " (Compra simulada, sin cobro.)" : ""}</p>
             </div>
           </div>
         )}
@@ -44,7 +44,7 @@ export default async function AccesoPage({ params, searchParams }: Props) {
         <section className="mt-10 grid gap-3 sm:grid-cols-3" aria-label="Cómo ingresar">
           {[
             { Icon: Sun, t: "Subí el brillo", d: "Así el QR se lee rápido en puerta." },
-            { Icon: IdCard, t: "Llevá tu DNI", d: "Tiene que coincidir con el del acceso." },
+            { Icon: UsersRound, t: "Uno por persona", d: "Cada QR tiene el nombre de quien entra." },
             { Icon: ScanLine, t: "Un solo uso", d: "Cada QR se valida una vez." },
           ].map(({ Icon, t, d }) => (
             <div key={t} className="card flex items-start gap-3 p-4">

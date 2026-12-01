@@ -6,8 +6,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Ayuda" };
 
 const BASE = [
-  { q: "¿Cómo recibo mi entrada?", a: "Al terminar la compra ves tus QR (podés guardarlos como imagen). Después los recuperás en Mis accesos con tu email y DNI." },
-  { q: "¿Puedo transferir mi entrada?", a: "El QR es personal y está asociado a tu DNI. Las transferencias se definirán antes de abrir la venta real." },
+  { q: "¿Cómo recibo mi entrada?", a: "Al terminar la compra ves tus QR (podés guardarlos como imagen). Después los recuperás en Mis accesos con el email de la compra y tu nombre." },
+  { q: "¿Puedo transferir mi entrada?", a: "Cada QR es personal y lleva el nombre de quien entra. Las transferencias se definirán antes de abrir la venta real." },
   { q: "¿Hay devoluciones?", a: "La política de devoluciones se publica en Términos antes de habilitar la venta real." },
 ];
 
@@ -33,7 +33,7 @@ export default async function Ayuda() {
         <ol className="mt-5 grid gap-3 sm:grid-cols-3">
           {[
             { Icon: Smartphone, t: "Lo recibís", d: "Al terminar la compra ves tu QR y queda guardado en Mis accesos." },
-            { Icon: ShieldCheck, t: "Es personal", d: "Un QR por persona, asociado a tu DNI." },
+            { Icon: ShieldCheck, t: "Es personal", d: "Un QR por persona, con su nombre." },
             { Icon: ScanLine, t: "Se escanea una vez", d: "En puerta lo validamos y queda usado." },
           ].map(({ Icon, t, d }, n) => (
             <li key={t} className="card p-5">

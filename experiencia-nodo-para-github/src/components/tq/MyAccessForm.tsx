@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Mail, IdCard, Ticket, ArrowUpRight, Search } from "lucide-react";
+import { Mail, UserRound, Ticket, ArrowUpRight, Search } from "lucide-react";
 
 type Row = { token: string; title: string; sub: string | null; date: string; count: number };
 
-/** Recupera los accesos con email + DNI. En modo demo busca en este dispositivo. */
+/** Recupera los accesos con email + nombre. En modo demo busca en este dispositivo. */
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
 export function MyAccessForm() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -15,10 +17,10 @@ export function MyAccessForm() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const email = String(f.get("email") ?? "").trim().toLowerCase();
-    const dni = String(f.get("dni") ?? "").replace(/\D/g, "");
+    const name = String(f.get("name") ?? "").trim();
     setBusy(true); setErr("");
     try {
-      const r = await fetch("/api/mis-accesos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, dni }) });
+      const r = await fetch("/api/mis-accesos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, name }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error ?? "No pudimos buscar.");
       let out: Row[] = (d.orders ?? []).map((o: { token: string; title: string; subtitle: string | null; event_date: string; count: number }) => ({
@@ -27,8 +29,9 @@ export function MyAccessForm() {
       }));
       if (d.demo) {
         try {
-          const local = JSON.parse(localStorage.getItem("nodo-accesos") ?? "[]") as (Row & { email: string; dni: string })[];
-          out = local.filter((x) => x.email === email && x.dni === dni);
+          const n = norm(name);
+          const local = JSON.parse(localStorage.getItem("nodo-accesos") ?? "[]") as (Row & { email: string; names?: string[] })[];
+          out = local.filter((x) => x.email === email && (x.names ?? []).includes(n));
         } catch {}
       }
       setRows(out);
@@ -39,12 +42,12 @@ export function MyAccessForm() {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <form onSubmit={submit} className="card grid h-fit gap-4 p-5 sm:p-6">
-        <p className="text-[14px] text-mute">Ingresá con el email y DNI que usaste al comprar.</p>
+        <p className="text-[14px] text-mute">Ingresá el email de la compra y tu nombre tal como figura en el acceso.</p>
         <label className="grid gap-1.5 text-[12.5px] font-semibold text-cream/85">Email
           <span className="relative"><Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-dim" /><input name="email" required type="email" autoComplete="email" placeholder="tu@email.com" className="input w-full pl-10" /></span>
         </label>
-        <label className="grid gap-1.5 text-[12.5px] font-semibold text-cream/85">DNI
-          <span className="relative"><IdCard className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-dim" /><input name="dni" required inputMode="numeric" pattern="[0-9.\s]{6,12}" placeholder="Sin puntos" className="input w-full pl-10" /></span>
+        <label className="grid gap-1.5 text-[12.5px] font-semibold text-cream/85">Nombre y apellido
+          <span className="relative"><UserRound className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-dim" /><input name="name" required minLength={3} autoComplete="name" placeholder="Como lo pusiste al comprar" className="input w-full pl-10" /></span>
         </label>
         <button disabled={busy} className="btn btn-gold w-full"><Search className="size-4" /> {busy ? "Buscando…" : "Ver mis accesos"}</button>
         {err && <p className="text-[12.5px] text-err" role="alert">{err}</p>}
@@ -71,7 +74,7 @@ export function MyAccessForm() {
             <div>
               <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-ink-3 text-gold"><Ticket className="size-6" /></span>
               <p className="mt-4 font-semibold">{rows ? "No encontramos accesos" : "Tus accesos aparecen acá"}</p>
-              <p className="mt-1 text-[13px] text-mute">{rows ? "Revisá el email y el DNI. Tienen que ser los de la compra." : "Cada QR es personal y se valida una vez en puerta."}</p>
+              <p className="mt-1 text-[13px] text-mute">{rows ? "Revisá el email y el nombre. Tienen que ser los de la compra." : "Cada QR es personal y se valida una vez en puerta."}</p>
             </div>
           </div>
         )}

@@ -5,7 +5,7 @@ import { toPng } from "html-to-image";
 import { Download, CalendarDays, MapPin } from "lucide-react";
 import { PyramidMark } from "@/components/brand/BrandMarks";
 
-type Pass = { short_code: string; qr_token: string; category_label: string; is_vip: boolean; attendee_name: string; dni_tail: string; status: "VALID" | "USED" | "REVOKED" };
+type Pass = { short_code: string; qr_token: string; category_label: string; is_vip: boolean; attendee_name: string; status: "VALID" | "USED" | "REVOKED" };
 type Ev = { title: string; sub: string; date: string; time: string; city: string; venue: string };
 
 /** Pases digitales: uno por persona, deslizables en móvil, descargables como imagen. */
@@ -79,7 +79,6 @@ function PassCard({ p, ev, n, of }: { p: Pass; ev: Ev; n: number; of: number }) 
             <div>
               <p className="text-[10px] uppercase tracking-[0.16em] text-dim">Titular</p>
               <p className="text-[16px] font-semibold leading-tight">{p.attendee_name}</p>
-              <p className="mt-0.5 text-[12px] text-mute">DNI ···{p.dni_tail}</p>
             </div>
             <p className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${p.is_vip ? "text-gold-hi" : "text-cream/80"}`}>{p.category_label}</p>
           </div>

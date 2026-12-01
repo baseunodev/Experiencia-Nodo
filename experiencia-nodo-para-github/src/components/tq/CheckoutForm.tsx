@@ -21,18 +21,19 @@ export function CheckoutForm(p: {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const attendees = p.slots.slice(1).map((_, i) => ({ name: String(f.get(`a${i}_name`) ?? ""), dni: String(f.get(`a${i}_dni`) ?? "") }));
+    const attendees = p.slots.slice(1).map((_, i) => ({ name: String(f.get(`a${i}_name`) ?? "").trim() }));
     setBusy(true); setErr("");
     try {
       const r = await fetch("/api/checkout/confirm", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token: p.token, name: f.get("name"), email: f.get("email"), dni: f.get("dni"), phone: f.get("phone") || null, attendees, terms: f.get("terms") === "on" }),
+        body: JSON.stringify({ token: p.token, name: f.get("name"), email: f.get("email"), phone: f.get("phone") || null, attendees, terms: f.get("terms") === "on" }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.access) throw new Error(d.error ?? "No pudimos confirmar.");
       try { // modo demo: recordar el pase en este dispositivo para "Mis accesos"
         const k = "nodo-accesos"; const list = JSON.parse(localStorage.getItem(k) ?? "[]");
-        list.unshift({ token: d.access, email: String(f.get("email")).toLowerCase(), dni: String(f.get("dni")).replace(/\D/g, ""), title: p.summary.title, sub: p.summary.sub, date: p.summary.date, count: p.summary.count });
+        const names = [String(f.get("name") ?? ""), ...attendees.map((a) => a.name)].map(norm);
+        list.unshift({ token: d.access, email: String(f.get("email")).trim().toLowerCase(), names, title: p.summary.title, sub: p.summary.sub, date: p.summary.date, count: p.summary.count });
         localStorage.setItem(k, JSON.stringify(list.slice(0, 20)));
       } catch {}
       router.replace(`/acceso/${d.access}?nuevo=1`);
@@ -62,24 +63,18 @@ export function CheckoutForm(p: {
           <p className="flex items-center gap-2 text-[13px] font-semibold"><UserRound className="size-4 text-gold" /> Acceso 1 · {p.slots[0]?.label} <span className="text-mute">(vos)</span></p>
           <Field label="Nombre y apellido" name="name" autoComplete="name" required minLength={3} />
           <Field label="Email" name="email" type="email" autoComplete="email" required hint="Con este email recuperás tus accesos." />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="DNI" name="dni" inputMode="numeric" required pattern="[0-9.\s]{6,12}" hint="Lo vas a mostrar en puerta." />
-            <Field label="Teléfono (opcional)" name="phone" type="tel" autoComplete="tel" />
-          </div>
+          <Field label="Teléfono (opcional)" name="phone" type="tel" autoComplete="tel" />
         </fieldset>
 
         {/* Otros accesos */}
         {p.slots.length > 1 && (
           <fieldset disabled={expired || busy} className="card grid gap-4 p-4 sm:p-5">
             <legend className="sr-only">Datos de los otros accesos</legend>
-            <p className="text-[13px] text-mute">Cada QR es personal. Completá quién usa cada acceso; si lo dejás vacío, sale a tu nombre.</p>
+            <p className="text-[13px] text-mute">Cada QR es personal: completá el nombre de quien usa cada acceso.</p>
             {p.slots.slice(1).map((s, i) => (
               <div key={i} className="grid gap-3 border-t border-line pt-4">
                 <p className={`text-[13px] font-semibold ${s.is_vip ? "text-gold-hi" : ""}`}>Acceso {i + 2} · {s.label}</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Nombre y apellido" name={`a${i}_name`} />
-                  <Field label="DNI" name={`a${i}_dni`} inputMode="numeric" pattern="[0-9.\s]{6,12}" />
-                </div>
+                <Field label="Nombre y apellido" name={`a${i}_name`} required minLength={3} autoComplete="off" />
               </div>
             ))}
           </fieldset>
@@ -122,6 +117,8 @@ export function CheckoutForm(p: {
     </form>
   );
 }
+
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 function Field({ label, hint, ...rest }: { label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (

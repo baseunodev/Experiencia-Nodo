@@ -65,7 +65,7 @@ export default async function EventPage({ params }: Props) {
             <ul className="card mt-6 divide-y divide-line" data-reveal>
               <InfoRow Icon={CalendarDays} title={date} sub={`Puertas ${doors}`} />
               <InfoRow Icon={MapPin} title={venueKnown ? event.venue_name! : "Locación a confirmar"} sub={`${event.city}${venueKnown ? "" : " · se revela antes del evento"}`} href="#locacion" />
-              <InfoRow Icon={ShieldCheck} title="Mayores de 18" sub="Ingreso con DNI y QR personal" />
+              <InfoRow Icon={ShieldCheck} title="Mayores de 18" sub="Ingreso con QR personal" />
             </ul>
 
             {/* CTA principal (móvil) */}
@@ -103,7 +103,7 @@ export default async function EventPage({ params }: Props) {
               <Acc Icon={Clock} title="Horarios y acceso">
                 <ul className="grid gap-1.5">
                   <li>Apertura de puertas: <b className="text-cream">{doors}</b></li>
-                  <li>Ingreso con QR personal (uno por persona) y DNI.</li>
+                  <li>Ingreso con QR personal (uno por persona).</li>
                   <li>Derecho de admisión y permanencia.</li>
                 </ul>
               </Acc>

@@ -40,7 +40,7 @@ export default async function EntradasPage({ params }: Props) {
         <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-mute">
           <li className="flex items-center gap-1.5"><CalendarDays className="size-4 text-gold" /> {date}</li>
           <li className="flex items-center gap-1.5"><MapPin className="size-4 text-gold" /> {venue}</li>
-          <li className="flex items-center gap-1.5"><ShieldCheck className="size-4 text-gold" /> +18 · QR personal + DNI</li>
+          <li className="flex items-center gap-1.5"><ShieldCheck className="size-4 text-gold" /> +18 · QR personal</li>
         </ul>
 
         {sim && (
